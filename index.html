@@ -116,6 +116,8 @@
         </header>
 
         <section class="page page-dashboard is-active" id="page-dashboard" aria-hidden="false">
+          <section class="reception" id="reception" aria-label="Bugün yapılacaklar"></section>
+
           <section class="house-notes" id="house-notes" aria-labelledby="house-notes-title">
             <header class="house-notes__head">
               <h2 id="house-notes-title">Genel Notlar</h2>
@@ -315,7 +317,11 @@
             <p class="lede settings-disclaimer">Bütün kayıtları (odalar, rezervasyonlar, ödemeler, notlar, kullanıcılar, işlem geçmişi) tek bir JSON dosyasına kaydeder.</p>
             <div class="settings-actions">
               <button type="button" class="btn-line" id="settings-backup">Yedek dosyası indir</button>
+              <label class="btn-line settings-restore">Yedekten geri yükle
+                <input type="file" id="settings-restore-file" accept="application/json,.json" hidden>
+              </label>
             </div>
+            <p class="lede settings-disclaimer">Geri yüklemeden önce mevcut veriler otomatik olarak ayrı bir dosyaya yedeklenir. Düzenli olarak (örneğin haftada bir) yedek alıp bir USB belleğe veya buluta kopyalamanızı öneririz.</p>
             <h2>Oda görselleri</h2>
             <p class="lede settings-disclaimer">Oda kartlarındaki fotoğraflar yapay zekâ ile üretilmiş temsili iç mekân görselleridir (<code>assets/rooms/</code>). Gerçek odanın birebir fotoğrafı olmayabilir; tanıtım amaçlı kullanılır.</p>
             <h2>Güvenlik uyarısı</h2>
@@ -336,64 +342,77 @@
     <div class="dialog">
       <button type="button" class="icon-btn" data-close aria-label="Kapat">×</button>
       <h3 id="stay-title">Yeni rezervasyon</h3>
+      <ol class="wiz-steps" id="stay-steps" aria-label="Adımlar">
+        <li data-step-dot="1" class="is-on"><span>1</span>Tarih ve oda</li>
+        <li data-step-dot="2"><span>2</span>Misafir</li>
+        <li data-step-dot="3"><span>3</span>Ödeme ve kayıt</li>
+      </ol>
       <form id="stay-form" novalidate>
-        <div class="split">
+        <div class="wiz-step" data-step="1">
+          <p class="wiz-hint">Misafirin geleceği ve ayrılacağı günü seçin. Liste yalnızca o tarihlerde boş olan odaları gösterir.</p>
+          <div class="split">
+            <label class="field-label">Giriş tarihi
+              <input class="field" type="date" name="checkIn">
+            </label>
+            <label class="field-label">Çıkış tarihi
+              <input class="field" type="date" name="checkOut">
+            </label>
+          </div>
+          <div class="split split--room">
+            <label class="field-label">Oda
+              <select class="field" name="room"></select>
+            </label>
+            <label class="field-label">Kişi sayısı
+              <input class="field" type="number" name="pax" min="1" max="3" step="1" value="1">
+              <span class="field-hint" id="stay-pax-hint"></span>
+            </label>
+          </div>
+        </div>
+        <div class="wiz-step" data-step="2" hidden>
+          <p class="wiz-hint">Misafirin adını ve ulaşabileceğiniz telefon numarasını yazın.</p>
           <label class="field-label">Misafir adı soyadı
             <input class="field" name="guest" maxlength="48" placeholder="Ad Soyad" autocomplete="off">
           </label>
           <label class="field-label">Telefon numarası
             <input class="field" name="phone" maxlength="24" placeholder="+90 5xx xxx xx xx" autocomplete="off" inputmode="tel">
           </label>
-        </div>
-        <div class="split">
-          <label class="field-label">Giriş tarihi
-            <input class="field" type="date" name="checkIn">
-          </label>
-          <label class="field-label">Çıkış tarihi
-            <input class="field" type="date" name="checkOut">
+          <label class="field-label">Açıklama / not (isteğe bağlı)
+            <textarea class="field field-area" name="note" rows="2" maxlength="300" placeholder="Örn. geç giriş, bebek yatağı, fatura bilgisi" autocomplete="off"></textarea>
           </label>
         </div>
-        <div class="split split--room">
-          <label class="field-label">Oda
-            <select class="field" name="room"></select>
-          </label>
-          <label class="field-label">Kişi sayısı
-            <input class="field" type="number" name="pax" min="1" max="3" step="1" value="1">
-            <span class="field-hint" id="stay-pax-hint"></span>
-          </label>
+        <div class="wiz-step" data-step="3" hidden>
+          <p class="wiz-hint">Kaydın türünü ve alınan ödemeyi seçin, sonra "Kaydet"e basın.</p>
+          <div class="split">
+            <label class="field-label">Kayıt türü
+              <select class="field" name="status">
+                <option value="expected">Onaylı rezervasyon</option>
+                <option value="pending">Beklemede (ön rezervasyon)</option>
+                <option value="inhouse">Misafir şimdi geldi (hemen giriş yap)</option>
+              </select>
+            </label>
+            <label class="field-label">Ödeme durumu
+              <select class="field" name="payment">
+                <option value="unpaid">Ödenmedi</option>
+                <option value="partial">Kısmi ödeme</option>
+                <option value="paid">Tamamı ödendi</option>
+              </select>
+            </label>
+          </div>
+          <div class="split">
+            <label class="field-label">Ödenen tutar
+              <input class="field" type="number" name="paid" min="0" step="1" value="0">
+            </label>
+            <label class="field-label" id="stay-discount-wrap">İndirim (yönetici)
+              <input class="field" type="number" name="discount" min="0" step="1" value="0">
+            </label>
+          </div>
         </div>
-        <div class="split">
-          <label class="field-label">Kayıt türü
-            <select class="field" name="status">
-              <option value="expected">Onaylı rezervasyon</option>
-              <option value="pending">Beklemede (ön rezervasyon)</option>
-              <option value="inhouse">Hemen odaya al (giriş yap)</option>
-            </select>
-          </label>
-          <label class="field-label">Ödeme durumu
-            <select class="field" name="payment">
-              <option value="unpaid">Ödenmedi</option>
-              <option value="partial">Kısmi ödeme</option>
-              <option value="paid">Tamamı ödendi</option>
-            </select>
-          </label>
-        </div>
-        <div class="split">
-          <label class="field-label">Ödenen tutar
-            <input class="field" type="number" name="paid" min="0" step="1" value="0">
-          </label>
-          <label class="field-label" id="stay-discount-wrap">İndirim (yönetici)
-            <input class="field" type="number" name="discount" min="0" step="1" value="0">
-          </label>
-        </div>
-        <label class="field-label">Açıklama / not
-          <textarea class="field field-area" name="note" rows="2" maxlength="300" placeholder="Örn. geç giriş, bebek yatağı, fatura bilgisi" autocomplete="off"></textarea>
-        </label>
         <section class="price-box" id="stay-price" aria-live="polite" aria-label="Fiyatlandırma"></section>
         <p class="form-error" id="stay-error" hidden></p>
         <div class="form-actions">
-          <button type="button" class="btn-ghost" data-close>Vazgeç</button>
-          <button type="submit" class="btn-primary">Kaydet</button>
+          <button type="button" class="btn-ghost" data-close id="stay-cancel">Vazgeç</button>
+          <button type="button" class="btn-ghost" id="stay-back" hidden>‹ Geri</button>
+          <button type="submit" class="btn-primary" id="stay-next">İleri ›</button>
         </div>
       </form>
     </div>
@@ -612,6 +631,58 @@
     </div>
   </div>
 
+  <div class="modal" id="modal-tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-hidden="true">
+    <div class="dialog tour">
+      <button type="button" class="icon-btn" data-close aria-label="Kapat">×</button>
+      <p class="tour__count" id="tour-count"></p>
+      <h3 id="tour-title"></h3>
+      <p class="tour__text" id="tour-text"></p>
+      <div class="tour__dots" id="tour-dots" aria-hidden="true"></div>
+      <div class="form-actions">
+        <button type="button" class="btn-ghost" id="tour-skip">Rehberi geç</button>
+        <button type="button" class="btn-ghost" id="tour-back">‹ Geri</button>
+        <button type="button" class="btn-primary" id="tour-next">İleri ›</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-restore" role="dialog" aria-modal="true" aria-labelledby="restore-title" aria-hidden="true">
+    <div class="dialog">
+      <button type="button" class="icon-btn" data-close aria-label="Kapat">×</button>
+      <h3 id="restore-title">Yedekten geri yükle</h3>
+      <p class="lede">Bu işlem şu anki bütün kayıtların yerine seçtiğiniz yedeği koyar. Önce mevcut veriler ayrı bir dosyaya kaydedilecek.</p>
+      <ul class="settings-meta" id="restore-summary"></ul>
+      <div class="form-actions">
+        <button type="button" class="btn-ghost" data-close>Vazgeç</button>
+        <button type="button" class="btn-primary" id="restore-confirm">Yedeği al ve geri yükle</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-password" role="dialog" aria-modal="true" aria-labelledby="password-title" aria-hidden="true">
+    <div class="dialog">
+      <button type="button" class="icon-btn" data-close aria-label="Kapat">×</button>
+      <h3 id="password-title">Şifremi değiştir</h3>
+      <p class="lede" id="password-lede">Mevcut şifrenizi ve yeni şifrenizi yazın.</p>
+      <form id="password-form" novalidate>
+        <label class="field-label">Mevcut şifre
+          <input class="field" type="password" name="current" maxlength="48" autocomplete="current-password">
+        </label>
+        <label class="field-label">Yeni şifre
+          <input class="field" type="password" name="next" maxlength="48" autocomplete="new-password" placeholder="En az 6 karakter">
+        </label>
+        <label class="field-label">Yeni şifre (tekrar)
+          <input class="field" type="password" name="repeat" maxlength="48" autocomplete="new-password">
+        </label>
+        <p class="form-error" id="password-error" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn-ghost" data-close>Sonra</button>
+          <button type="submit" class="btn-primary">Şifreyi kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal" id="modal-staff" role="dialog" aria-modal="true" aria-labelledby="staff-title" aria-hidden="true">
     <div class="dialog">
       <button type="button" class="icon-btn" data-close aria-label="Kapat">×</button>
@@ -661,7 +732,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="gallery-lightbox" id="gallery-lightbox" hidden>
     <button type="button" class="btn-ghost" id="gallery-lightbox-close">Kapat</button>
+    <button type="button" class="gallery-lightbox__nav gallery-lightbox__nav--prev" data-gallery-step="-1" aria-label="Önceki fotoğraf">‹</button>
     <img id="gallery-lightbox-img" alt="">
+    <button type="button" class="gallery-lightbox__nav gallery-lightbox__nav--next" data-gallery-step="1" aria-label="Sonraki fotoğraf">›</button>
   </div>
   <script src="script.js?v=20261101n"></script>
 </body>
