@@ -8,11 +8,15 @@
   "private": true,
   "scripts": {
     "start": "electron .",
+    "web": "node scripts/serve.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "postinstall": "node scripts/postinstall.mjs",
     "dist": "electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "jsdom": "^31.0.1"
   },
   "build": {
     "appId": "com.atalife.guesthouse",
