@@ -19,6 +19,7 @@ const KEYS = {
   salt: 'atalife.salt',
   remembered: 'atalife.rememberedUsers',
   tourSeen: 'atalife.tourSeen',
+  theme: 'atalife.theme',
 };
 
 const PAGE_KEY = 'atalife.page';
@@ -558,7 +559,6 @@ const els = {
   houseNoteTitle: document.getElementById('house-note-title'),
   houseNoteError: document.getElementById('house-note-error'),
   modalHouseNote: document.getElementById('modal-house-note'),
-  dashQuick: document.getElementById('dash-quick'),
   metrics: document.getElementById('metrics'),
   dashReservations: document.getElementById('dash-reservations'),
   dashReservationsTomorrow: document.getElementById('dash-reservations-tomorrow'),
@@ -1157,10 +1157,6 @@ function openNotesCount(notes) {
   return notes.filter(n => !n.completedAt).length;
 }
 
-function roomHasUrgentOpenNote(no) {
-  return roomSaved(no).notes.some(n => !n.completedAt && n.urgent === true);
-}
-
 function upsertRoomNotes(no, notes) {
   saveRoom(no, { notes });
 }
@@ -1384,6 +1380,7 @@ function menuFor(user) {
 }
 
 function userCan(user, page) {
+  if (!user) return false;
   return menuFor(user).some(item => item.id === page);
 }
 
@@ -1481,6 +1478,12 @@ function renderAccountMenu() {
     <button type="button" class="account-menu__cta" role="menuitem" data-open-profile>Profil fotoğrafı</button>
     <button type="button" class="account-menu__cta" role="menuitem" data-open-password>Şifremi değiştir</button>
     <button type="button" class="account-menu__cta" role="menuitem" data-open-tour>Kullanım rehberi</button>
+    <p class="account-menu__title">Renk teması</p>
+    <div class="theme-picker">${THEMES.map(theme => `
+      <button type="button" class="theme-swatch${theme.id === currentTheme() ? ' is-on' : ''}" data-set-theme="${theme.id}" aria-pressed="${theme.id === currentTheme()}">
+        <i style="background:${theme.color}"></i>${theme.label}
+      </button>`).join('')}
+    </div>
     <button type="button" class="account-menu__cta" role="menuitem" data-go-login-switch>Giriş ekranına git…</button>
   `;
 }
@@ -1631,22 +1634,6 @@ function tint(name) {
   return palette[hash];
 }
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 5) return 'İyi geceler';
-  if (hour < 12) return 'Günaydın';
-  if (hour < 18) return 'İyi günler';
-  return 'İyi akşamlar';
-}
-
-function movementCopy(arrivals, departures) {
-  if (!arrivals && !departures) return 'Bugün planlı bir giriş veya çıkış yok.';
-  const parts = [];
-  if (arrivals) parts.push(`${arrivals} giriş`);
-  if (departures) parts.push(`${departures} çıkış`);
-  return `Bugün ${parts.join(' ve ')} planlı.`;
-}
-
 function icon(body) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
@@ -1795,18 +1782,6 @@ function roomCard(room, clickable) {
   </article>`;
 }
 
-function flowItem(stay, meta, actions) {
-  const act = actions ? `<div class="flow-actions">${actions}</div>` : '';
-  return `<article class="flow-item">
-    <time>${esc(stay.time || '—')}</time>
-    <div>
-      <strong>${esc(stay.guest)}</strong>
-      <span class="room-meta">${esc(meta)}</span>
-      ${act}
-    </div>
-  </article>`;
-}
-
 function emptyCopy(text) {
   return `<p class="empty">${esc(text)}</p>`;
 }
@@ -1916,23 +1891,6 @@ function dashStatCard(key, label, value, action) {
     <span class="dash-stat__icon">${icon}</span>
     <p class="dash-stat__label">${esc(label)}</p>
     <p class="dash-stat__value">${esc(value)}</p>
-  </button>`;
-}
-
-const DASH_QUICK_ICONS = {
-  stay: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3.5V7M16 3.5V7M12 11v6M9 14h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  rooms: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v9H4zM7 10V7h10v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-  checkin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h10M11 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 5h6v6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-  checkout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H10M13 9l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 5h6v6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-  cleaning: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M6 21h12M9 11l6 6M15 11l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  fault: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 16h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10.3 3.6 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-};
-
-function dashQuickTile(quick, label, primary = false) {
-  const icon = DASH_QUICK_ICONS[quick] || '';
-  return `<button type="button" class="dash-quick-tile${primary ? ' is-primary' : ''}" data-quick="${esc(quick)}">
-    <span class="dash-quick-tile__icon">${icon}</span>
-    <span class="dash-quick-tile__label">${esc(label)}</span>
   </button>`;
 }
 
@@ -2183,7 +2141,6 @@ function renderDashboard(data) {
   paintPageHead();
   renderReception(data);
   renderHouseNotes();
-  if (els.dashQuick) els.dashQuick.innerHTML = '';
   if (els.metrics) {
     els.metrics.innerHTML = [
       dashStatCard('arrivals', 'Bugünkü Girişler', String(data.arrivals.length), 'arrivals'),
@@ -2244,10 +2201,6 @@ function stayRank(stay) {
   if (stay.status === 'pending') return 3;
   if (stay.status === 'expected') return 4;
   return 5;
-}
-
-function stayBadge(stay) {
-  return stayStatusBadge(stay);
 }
 
 function stayNights(stay) {
@@ -4078,6 +4031,32 @@ function openProfileModal() {
   openModal(els.modalProfile);
 }
 
+// ---------- Renk teması ----------
+const THEMES = [
+  { id: 'siyah', label: 'Siyah', color: '#121212' },
+  { id: 'zeytin', label: 'Zeytin', color: '#3B4437' },
+  { id: 'lacivert', label: 'Lacivert', color: '#1C3554' },
+  { id: 'bordo', label: 'Bordo', color: '#4E1E27' },
+];
+
+function currentTheme() {
+  const saved = readRaw(KEYS.theme);
+  return THEMES.some(theme => theme.id === saved) ? saved : 'siyah';
+}
+
+function applyTheme(id = currentTheme()) {
+  if (id === 'siyah') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = id;
+}
+
+function setTheme(id) {
+  if (!THEMES.some(theme => theme.id === id)) return;
+  writeRaw(KEYS.theme, id);
+  applyTheme(id);
+  renderAccountMenu();
+  toast(`Renk teması: ${THEMES.find(theme => theme.id === id).label}`);
+}
+
 // ---------- İlk açılış rehberi ----------
 function tourSteps(user) {
   const steps = [
@@ -4668,6 +4647,12 @@ function bindEvents() {
     const goLoginSwitch = event.target.closest('[data-go-login-switch]');
     if (goLoginSwitch) {
       switchToLoginAs('');
+      return;
+    }
+    const themeBtn = event.target.closest('[data-set-theme]');
+    if (themeBtn) {
+      event.stopPropagation();
+      setTheme(themeBtn.dataset.setTheme);
       return;
     }
     const openTourBtn = event.target.closest('[data-open-tour]');
@@ -5310,6 +5295,7 @@ function watchDayChange() {
 }
 
 async function init() {
+  applyTheme();
   migrateStorage();
   await ensureUsers();
   bindEvents();

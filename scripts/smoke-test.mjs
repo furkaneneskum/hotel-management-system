@@ -72,14 +72,14 @@ const pathTxt = path.join(root, 'node_modules/electron/path.txt');
 if (!fs.existsSync(pathTxt)) report('electron path.txt eksik — postinstall veya ensure-electron çalıştırın');
 else ok('electron path.txt hazır');
 
-const { JSDOM } = await (async () => {
+const { JSDOM } = (await (async () => {
   try {
     return await import('jsdom');
   } catch {
     warn('jsdom yok — mantık testleri atlandı (opsiyonel)');
     return null;
   }
-})();
+})()) || {};
 
 if (JSDOM) {
   const htmlWithScript = html.replace(

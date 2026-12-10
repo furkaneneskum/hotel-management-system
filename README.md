@@ -12,6 +12,7 @@ Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel 
 - Anasayfada "Bugün yapılacaklar": gelecek misafirler, çıkacak misafirler ve temizlenecek odalar tek ekranda, tek tıkla Giriş / Çıkış / Temizlendi
 - Yeni rezervasyon 3 adımda: tarih ve oda, misafir, ödeme
 - İlk girişte kısa kullanım rehberi (hesap menüsünden yeniden açılabilir)
+- Sade siyah tema, kalın ve yüksek kontrastlı yazılar; hesap menüsünden Siyah, Zeytin, Lacivert veya Bordo renk teması seçilebilir
 
 **Rezervasyon yönetimi**
 - Yeni rezervasyon, düzenleme, iptal, oda değiştirme, giriş (check-in) ve çıkış (check-out)

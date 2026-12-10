@@ -36,7 +36,8 @@
       "target": [
         "portable"
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "assets/app-icon-siyah.ico"
     },
     "portable": {
       "artifactName": "ATA-LIFE-Guest-House.exe"
