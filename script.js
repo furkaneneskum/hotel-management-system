@@ -559,10 +559,6 @@ const els = {
   houseNoteTitle: document.getElementById('house-note-title'),
   houseNoteError: document.getElementById('house-note-error'),
   modalHouseNote: document.getElementById('modal-house-note'),
-  metrics: document.getElementById('metrics'),
-  dashReservations: document.getElementById('dash-reservations'),
-  dashReservationsTomorrow: document.getElementById('dash-reservations-tomorrow'),
-  dashFinance: document.getElementById('dash-finance'),
   topbar: document.querySelector('.topbar'),
   roomsLede: document.getElementById('rooms-lede'),
   roomsGrid: document.getElementById('rooms-grid'),
@@ -1876,54 +1872,6 @@ function metricCard(key, label, value, hint, meter) {
   </article>`;
 }
 
-const DASH_STAT_ICONS = {
-  arrivals: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  departures: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 12h10M13 17h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  available: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v8H4zM7 10V7h10v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
-  occupied: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v8H4zM7 10V7h10v3" fill="currentColor" opacity="0.25"/><path d="M4 10h16v8H4zM7 10V7h10v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-  cleaning: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M5 21h14M8 10l8 8M16 10l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
-  notes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.6 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
-};
-
-function dashStatCard(key, label, value, action) {
-  const icon = DASH_STAT_ICONS[key] || DASH_STAT_ICONS.notes;
-  return `<button type="button" class="dash-stat dash-stat--${key}" data-dash-stat="${esc(action || key)}">
-    <span class="dash-stat__icon">${icon}</span>
-    <p class="dash-stat__label">${esc(label)}</p>
-    <p class="dash-stat__value">${esc(value)}</p>
-  </button>`;
-}
-
-function stayCoversDay(stay, day) {
-  return stay.checkIn <= day && stay.checkOut >= day;
-}
-
-function staysForDayList(stays, day) {
-  return stays
-    .filter(stay => {
-      if (stay.status === 'cancelled') return false;
-      if (stay.checkIn === day || stay.checkOut === day) return true;
-      return isActiveStay(stay) && stayCoversDay(stay, day);
-    })
-    .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.room.localeCompare(b.room));
-}
-
-function dashStayTable(rows, emptyText) {
-  if (!rows.length) return emptyCopy(emptyText);
-  const body = rows.map(stay => `
-    <tr>
-      <td><strong>${esc(stay.guest)}</strong></td>
-      <td>Oda ${esc(stay.room)}</td>
-      <td>${esc(formatDay(stay.checkIn))}</td>
-      <td>${esc(formatDay(stay.checkOut))}</td>
-    </tr>
-  `).join('');
-  return `<table class="dash-table">
-    <thead><tr><th>Misafir Adı</th><th>Oda</th><th>Giriş Tarihi</th><th>Çıkış Tarihi</th></tr></thead>
-    <tbody>${body}</tbody>
-  </table>`;
-}
-
 function recordedPayments(stay) {
   return (Array.isArray(stay.payments) ? stay.payments : []).filter(item => item.at);
 }
@@ -1968,17 +1916,6 @@ function financeSnapshot(stays) {
       .filter(item => String(item.at).slice(0, 10) === TODAY)
       .map(item => ({ ...item, guest: stay.guest, room: stay.room }))),
   };
-}
-
-function navigateRoomsFilter(filter) {
-  state.roomFilter = filter;
-  navigate('rooms', { scroll: true });
-  document.querySelectorAll('.chip').forEach(item => {
-    const on = item.dataset.filter === filter;
-    item.classList.toggle('is-on', on);
-    item.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  renderRooms(snapshot());
 }
 
 function readHouseNotes() {
@@ -2137,38 +2074,9 @@ function renderReception(data) {
 
 function renderDashboard(data) {
   if (!userCan(state.user, 'dashboard')) return;
-  const query = pageQuery('dashboard');
   paintPageHead();
   renderReception(data);
   renderHouseNotes();
-  if (els.metrics) {
-    els.metrics.innerHTML = [
-      dashStatCard('arrivals', 'Bugünkü Girişler', String(data.arrivals.length), 'arrivals'),
-      dashStatCard('departures', 'Bugünkü Çıkışlar', String(data.departures.length), 'departures'),
-      dashStatCard('available', 'Müsait Odalar', String(data.stats.available), 'available'),
-      dashStatCard('occupied', 'Dolu Odalar', String(data.stats.occupied), 'occupied'),
-      dashStatCard('cleaning', 'Temizlik Bekleyen', String(data.stats.cleaning), 'cleaning'),
-    ].join('');
-  }
-  if (els.dashFinance) {
-    els.dashFinance.classList.add('is-hidden');
-    els.dashFinance.innerHTML = '';
-  }
-  const matchStay = stay => matches(query, [stay.guest, stay.room, stay.note, stay.phone]);
-  const todayRows = staysForDayList(data.stays, TODAY).filter(matchStay);
-  const tomorrowRows = staysForDayList(data.stays, addDays(TODAY, 1)).filter(matchStay);
-  if (els.dashReservations) {
-    els.dashReservations.innerHTML = dashStayTable(
-      todayRows,
-      query ? 'Aramanızla eşleşen kayıt yok.' : 'Bugün için rezervasyon yok.',
-    );
-  }
-  if (els.dashReservationsTomorrow) {
-    els.dashReservationsTomorrow.innerHTML = dashStayTable(
-      tomorrowRows,
-      query ? 'Aramanızla eşleşen kayıt yok.' : 'Yarın için rezervasyon yok.',
-    );
-  }
 }
 
 function renderRooms(data) {
@@ -2708,43 +2616,6 @@ function renderPricing(data) {
 function renderSettings() {
   const select = document.getElementById('settings-currency');
   if (select) select.value = readSettings().currency;
-  const host = document.getElementById('settings-room-map');
-  if (!host) return;
-  const rooms = roomsCatalog();
-  const rows = ROOM_GROUPS.map(group => {
-    const list = rooms.filter(room => room.max === group.max);
-    if (!list.length) return '';
-    return `<tr class="group-row"><th colspan="4">${esc(group.title)}</th></tr>${list.map(room => `<tr>
-      <td>Oda ${esc(room.no)}</td>
-      <td>${room.legacyNo ? `Oda ${esc(room.legacyNo)}` : '—'}</td>
-      <td>${esc(room.name || '')}</td>
-      <td>${room.photoKey ? `oda-${esc(String(room.photoKey).padStart(2, '0'))}` : 'Fotoğraf yok'}</td>
-    </tr>`).join('')}`;
-  }).join('');
-  host.innerHTML = `<div class="table-wrap"><table class="data-table">
-    <thead><tr><th>Yeni numara</th><th>Eski numara</th><th>Oda adı</th><th>Fotoğraf klasörü</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table></div>`;
-}
-
-function renumberFromSettings() {
-  if (userRole(state.user) !== 'yonetici') return;
-  const rooms = roomsCatalog();
-  const ordered = ROOM_GROUPS.flatMap(group => rooms.filter(room => room.max === group.max).sort((a, b) => compareRoomNo(a.no, b.no)));
-  const moves = ordered.filter((room, i) => room.no !== String(i + 1));
-  if (!moves.length) {
-    toast('Oda numaraları zaten kapasite sırasına göre düzenli.');
-    return;
-  }
-  const preview = moves.map(room => `Oda ${room.no} → Oda ${ordered.indexOf(room) + 1}`).join('\n');
-  if (!window.confirm(`Aşağıdaki odaların numarası değişecek. Rezervasyonlar, fiyatlar, notlar ve fotoğraflar odayla birlikte taşınır.\n\n${preview}\n\nDevam edilsin mi?`)) return;
-  const result = renumberRooms(rooms.map(room => ({ ...room, legacyNo: room.legacyNo || room.no })), { firstRun: false });
-  if (result.error) {
-    toast('Numaralandırma tamamlanamadı; veriler önceki hâline döndürüldü.');
-    return;
-  }
-  renderOperational();
-  toast('Oda numaraları kapasite sırasına göre düzenlendi.');
 }
 
 function stayDetailHtml(stay) {
@@ -3726,8 +3597,6 @@ function applyChrome() {
   document.title = `${PAGE_TITLES[state.page] || 'Ana Sayfa'} · ATA LİFE GUEST HOUSE`;
   if (els.topbar) els.topbar.classList.toggle('is-hidden', state.page === 'dashboard');
   document.querySelector('.content')?.classList.toggle('content--wide', state.page === 'dashboard');
-  const roomCount = document.getElementById('settings-room-count');
-  if (roomCount) roomCount.textContent = String(roomsCatalog().length);
   try { sessionStorage.setItem(PAGE_KEY, state.page); } catch (err) { /* yoksay */ }
 }
 
@@ -4345,10 +4214,6 @@ function logout() {
   showLoginScreen('');
 }
 
-function openListFocus(focus) {
-  navigate('reservations', { scroll: true, keepFocus: true, focus });
-}
-
 function navigate(page, options = {}) {
   page = guardPage(page);
   if (!userCan(state.user, page)) page = 'dashboard';
@@ -4678,16 +4543,6 @@ function bindEvents() {
       renderReservations(snapshot());
       return;
     }
-    const dashStat = event.target.closest('[data-dash-stat]');
-    if (dashStat) {
-      const key = dashStat.dataset.dashStat;
-      if (key === 'arrivals') openListFocus('arrivals');
-      else if (key === 'departures') openListFocus('departures');
-      else if (key === 'available') navigateRoomsFilter('available');
-      else if (key === 'occupied') navigateRoomsFilter('occupied');
-      else if (key === 'cleaning') navigateRoomsFilter('cleaning');
-      return;
-    }
     const resQuick = event.target.closest('[data-res-quick]');
     if (resQuick) {
       const key = resQuick.dataset.resQuick;
@@ -4735,10 +4590,6 @@ function bindEvents() {
     }
     if (event.target.closest('#restore-confirm')) {
       confirmRestore();
-      return;
-    }
-    if (event.target.closest('#settings-renumber')) {
-      renumberFromSettings();
       return;
     }
     const stayConfirm = event.target.closest('[data-stay-confirm]');

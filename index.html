@@ -126,23 +126,6 @@
             <div class="house-notes__list" id="house-notes-list"></div>
           </section>
 
-          <div class="dash-stats" id="metrics" aria-label="Günün özeti"></div>
-          <div class="dash-stats dash-stats--finance is-hidden" id="dash-finance" aria-label="Günlük finans özeti"></div>
-
-          <div class="dash-res-split">
-            <section class="panel dash-panel" aria-labelledby="dash-res-title">
-              <header class="dash-panel__head">
-                <h2 id="dash-res-title">Bugünün Rezervasyonları</h2>
-              </header>
-              <div class="dash-table-wrap" id="dash-reservations"></div>
-            </section>
-            <section class="panel dash-panel" aria-labelledby="dash-res-tomorrow-title">
-              <header class="dash-panel__head">
-                <h2 id="dash-res-tomorrow-title">Yarının Rezervasyonları</h2>
-              </header>
-              <div class="dash-table-wrap" id="dash-reservations-tomorrow"></div>
-            </section>
-          </div>
 
           <footer class="app-footer">
             <span class="mark mark--footer" aria-hidden="true">
@@ -306,12 +289,6 @@
               </select>
             </label>
             <p class="lede settings-disclaimer">Değişiklik tutarları dönüştürmez; yalnızca gösterilen para birimini değiştirir. Oda fiyatlarını seçtiğiniz birime göre girin.</p>
-            <h2>Oda numaraları</h2>
-            <p class="lede settings-disclaimer">Odalar kapasite sırasına göre numaralandırılır: önce tek, sonra çift, sonra üç kişilik odalar. Eski numaralar, rezervasyonlar, fiyatlar, notlar ve fotoğraflar yeni numaraya bağlıdır.</p>
-            <div id="settings-room-map"></div>
-            <div class="settings-actions">
-              <button type="button" class="btn-line" id="settings-renumber">Numaraları kapasiteye göre yeniden düzenle</button>
-            </div>
             <h2>Veri yedeği</h2>
             <p class="lede settings-disclaimer">Bütün kayıtları (odalar, rezervasyonlar, ödemeler, notlar, kullanıcılar, işlem geçmişi) tek bir JSON dosyasına kaydeder.</p>
             <div class="settings-actions">
@@ -321,15 +298,6 @@
               </label>
             </div>
             <p class="lede settings-disclaimer">Geri yüklemeden önce mevcut veriler otomatik olarak ayrı bir dosyaya yedeklenir. Düzenli olarak (örneğin haftada bir) yedek alıp bir USB belleğe veya buluta kopyalamanızı öneririz.</p>
-            <h2>Oda görselleri</h2>
-            <p class="lede settings-disclaimer">Oda kartlarındaki fotoğraflar yapay zekâ ile üretilmiş temsili iç mekân görselleridir (<code>assets/rooms/</code>). Gerçek odanın birebir fotoğrafı olmayabilir; tanıtım amaçlı kullanılır.</p>
-            <h2>Güvenlik uyarısı</h2>
-            <p class="lede settings-disclaimer">Bu uygulama yalnızca tarayıcıdaki <strong>localStorage</strong> üzerinde çalışır. Rol ve şifre kontrolleri arayüz düzeyindedir; gerçek sunucu güvenliği sağlamaz. Üretim ortamında mutlaka sunucu tarafı kimlik doğrulama ve yetkilendirme kullanın.</p>
-            <ul class="settings-meta">
-              <li>Marka: <strong>ATA LİFE GUEST HOUSE</strong></li>
-              <li>Veri anahtarları: <code>atalife.*</code></li>
-              <li>Oda sayısı: <strong id="settings-room-count">14</strong></li>
-            </ul>
           </section>
         </section>
       </div>
