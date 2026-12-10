@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%231B4332' stroke-width='1.6'/%3E%3Cpath d='M16 4v3M16 25v3M4 16h3M25 16h3' stroke='%231B4332' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=20261101j">
+  <link rel="stylesheet" href="style.css?v=20261210a">
 </head>
 <body>
   <div class="login" id="login">
@@ -52,7 +52,7 @@
     <div class="app-layout">
     <aside class="sidebar" id="sidebar" aria-label="Sol menü">
       <button type="button" class="brand brand--logo" id="brand-home" aria-label="Ana sayfa">
-        <img class="brand-logo" src="assets/logo.png" alt="ATA LİFE GUEST HOUSE · Lefkoşa" width="578" height="826">
+        <img class="brand-logo" src="assets/logo-siyah.png" alt="ATA LİFE GUEST HOUSE · Lefkoşa" width="578" height="826">
       </button>
       <div class="sidebar__scroll">
         <nav class="nav" id="nav" aria-label="Ana menü"></nav>
@@ -126,24 +126,6 @@
             <div class="house-notes__list" id="house-notes-list"></div>
           </section>
 
-          <div class="dash-stats" id="metrics" aria-label="Günün özeti"></div>
-          <div class="dash-quick-grid is-hidden" id="dash-quick" aria-label="Hızlı işlemler"></div>
-          <div class="dash-stats dash-stats--finance is-hidden" id="dash-finance" aria-label="Günlük finans özeti"></div>
-
-          <div class="dash-res-split">
-            <section class="panel dash-panel" aria-labelledby="dash-res-title">
-              <header class="dash-panel__head">
-                <h2 id="dash-res-title">Bugünün Rezervasyonları</h2>
-              </header>
-              <div class="dash-table-wrap" id="dash-reservations"></div>
-            </section>
-            <section class="panel dash-panel" aria-labelledby="dash-res-tomorrow-title">
-              <header class="dash-panel__head">
-                <h2 id="dash-res-tomorrow-title">Yarının Rezervasyonları</h2>
-              </header>
-              <div class="dash-table-wrap" id="dash-reservations-tomorrow"></div>
-            </section>
-          </div>
 
           <footer class="app-footer">
             <span class="mark mark--footer" aria-hidden="true">
@@ -307,12 +289,6 @@
               </select>
             </label>
             <p class="lede settings-disclaimer">Değişiklik tutarları dönüştürmez; yalnızca gösterilen para birimini değiştirir. Oda fiyatlarını seçtiğiniz birime göre girin.</p>
-            <h2>Oda numaraları</h2>
-            <p class="lede settings-disclaimer">Odalar kapasite sırasına göre numaralandırılır: önce tek, sonra çift, sonra üç kişilik odalar. Eski numaralar, rezervasyonlar, fiyatlar, notlar ve fotoğraflar yeni numaraya bağlıdır.</p>
-            <div id="settings-room-map"></div>
-            <div class="settings-actions">
-              <button type="button" class="btn-line" id="settings-renumber">Numaraları kapasiteye göre yeniden düzenle</button>
-            </div>
             <h2>Veri yedeği</h2>
             <p class="lede settings-disclaimer">Bütün kayıtları (odalar, rezervasyonlar, ödemeler, notlar, kullanıcılar, işlem geçmişi) tek bir JSON dosyasına kaydeder.</p>
             <div class="settings-actions">
@@ -322,15 +298,6 @@
               </label>
             </div>
             <p class="lede settings-disclaimer">Geri yüklemeden önce mevcut veriler otomatik olarak ayrı bir dosyaya yedeklenir. Düzenli olarak (örneğin haftada bir) yedek alıp bir USB belleğe veya buluta kopyalamanızı öneririz.</p>
-            <h2>Oda görselleri</h2>
-            <p class="lede settings-disclaimer">Oda kartlarındaki fotoğraflar yapay zekâ ile üretilmiş temsili iç mekân görselleridir (<code>assets/rooms/</code>). Gerçek odanın birebir fotoğrafı olmayabilir; tanıtım amaçlı kullanılır.</p>
-            <h2>Güvenlik uyarısı</h2>
-            <p class="lede settings-disclaimer">Bu uygulama yalnızca tarayıcıdaki <strong>localStorage</strong> üzerinde çalışır. Rol ve şifre kontrolleri arayüz düzeyindedir; gerçek sunucu güvenliği sağlamaz. Üretim ortamında mutlaka sunucu tarafı kimlik doğrulama ve yetkilendirme kullanın.</p>
-            <ul class="settings-meta">
-              <li>Marka: <strong>ATA LİFE GUEST HOUSE</strong></li>
-              <li>Veri anahtarları: <code>atalife.*</code></li>
-              <li>Oda sayısı: <strong id="settings-room-count">14</strong></li>
-            </ul>
           </section>
         </section>
       </div>
@@ -736,6 +703,6 @@
     <img id="gallery-lightbox-img" alt="">
     <button type="button" class="gallery-lightbox__nav gallery-lightbox__nav--next" data-gallery-step="1" aria-label="Sonraki fotoğraf">›</button>
   </div>
-  <script src="script.js?v=20261101n"></script>
+  <script src="script.js?v=20261210a"></script>
 </body>
 </html>

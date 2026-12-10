@@ -6,7 +6,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
-const ICON = path.join(ROOT, 'assets', 'app-icon.ico');
+const ICON = path.join(ROOT, 'assets', 'app-icon-siyah.ico');
 
 protocol.registerSchemesAsPrivileged([
   {
