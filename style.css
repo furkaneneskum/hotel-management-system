@@ -3458,3 +3458,209 @@ select.field--compact { padding-right: 32px; background-position: right 10px cen
   .vbars { height: 130px; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Yedekten geri yükleme düğmesi (label olarak çalışır) */
+.settings-restore {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* ---------- Oda fotoğrafları: daha profesyonel sunum ---------- */
+.room-photo { position: relative; aspect-ratio: 3 / 2; background: #e9e4d8; }
+.room-photo img {
+  transition: transform 0.45s ease, filter 0.45s ease;
+  filter: saturate(1.04) contrast(1.02);
+}
+.room-photo::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 40%;
+  background: linear-gradient(to top, rgba(20, 18, 12, 0.28), transparent);
+  pointer-events: none;
+}
+.room-card__main--photo:hover .room-photo img,
+.room-card__main--photo:focus-visible .room-photo img { transform: scale(1.045); }
+.room-photo__count {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(20, 18, 12, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(4px);
+}
+.room-card:hover { border-color: rgba(122, 98, 68, 0.38); box-shadow: 0 6px 18px rgba(40, 32, 20, 0.08); }
+
+.room-gallery__stage { position: relative; }
+.room-gallery__main { border-radius: 14px; box-shadow: 0 8px 24px rgba(40, 32, 20, 0.12); }
+.room-gallery__main img { aspect-ratio: 3 / 2; }
+.room-gallery__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 36px 18px 14px;
+  background: linear-gradient(to top, rgba(20, 18, 12, 0.6), transparent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+.room-gallery__caption em { font-style: normal; font-size: 13px; opacity: 0.85; }
+.room-gallery__nav,
+.gallery-lightbox .gallery-lightbox__nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  color: #2b2a22;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  display: grid;
+  place-items: center;
+}
+.room-gallery__nav:hover,
+.gallery-lightbox .gallery-lightbox__nav:hover { background: #fff; }
+.room-gallery__nav--prev { left: 12px; }
+.room-gallery__nav--next { right: 12px; }
+.gallery-lightbox .gallery-lightbox__nav--prev { left: 20px; right: auto; top: 50%; }
+.gallery-lightbox .gallery-lightbox__nav--next { right: 20px; top: 50%; }
+.room-gallery__thumb { width: 88px; border-radius: 10px; opacity: 0.7; transition: opacity 0.2s ease; }
+.room-gallery__thumb:hover, .room-gallery__thumb.is-on { opacity: 1; }
+.room-gallery__thumb img { height: 58px; }
+.room-gallery__note { font-size: 12px; margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .room-photo img { transition: none; }
+  .room-card__main--photo:hover .room-photo img { transform: none; }
+}
+
+/* ---------- Resepsiyon: bugün yapılacaklar ---------- */
+.reception { margin-bottom: 24px; }
+.rx-head h2 { margin: 0 0 4px; font-size: 22px; }
+.rx-head p { margin: 0 0 14px; color: var(--muted); }
+.rx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.rx-col {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rx-col__head h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.rx-col__head p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.rx-count {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font-size: 14px;
+  display: inline-grid;
+  place-items: center;
+}
+.rx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rx-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: #fff;
+}
+.rx-item__thumb { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; display: block; }
+.rx-item__thumb--empty { background: #ece6d9; }
+.rx-item__body { min-width: 0; }
+.rx-item__name {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.rx-item__name:hover { text-decoration: underline; }
+.rx-item__facts { margin: 2px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.rx-item__tags { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-item__tags:empty { display: none; }
+.rx-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.rx-tag--ok { background: rgba(79, 107, 88, 0.14); color: #3f5a47; }
+.rx-tag--due { background: rgba(184, 134, 46, 0.16); color: #7a5512; }
+.rx-tag--warn { background: rgba(160, 60, 50, 0.13); color: #8a3329; }
+.rx-item__action { grid-column: 1 / -1; width: 100%; height: 44px; font-size: 15px; }
+.rx-empty {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--border-soft);
+  border-radius: 8px;
+  font-size: 14px;
+}
+@media (max-width: 1100px) { .rx-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Adım adım rezervasyon ---------- */
+.wiz-steps { list-style: none; display: flex; gap: 8px; margin: 4px 0 16px; padding: 0; }
+.wiz-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--fill-soft);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wiz-steps li span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  font-size: 12px;
+  flex: none;
+}
+.wiz-steps li.is-on { background: var(--green); color: #fff; }
+.wiz-steps li.is-on span { color: var(--green); border-color: transparent; }
+.wiz-steps li.is-done { color: var(--ink); }
+.wiz-steps li.is-done span { background: rgba(79, 107, 88, 0.18); border-color: transparent; }
+.wiz-step { display: grid; gap: 12px; }
+.wiz-step[hidden] { display: none; }
+.wiz-hint { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-muted); font-size: 14px; color: var(--ink); }
+
+/* ---------- İlk açılış rehberi ---------- */
+.tour { max-width: 520px; }
+.tour__count { margin: 0 0 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.tour h3 { margin: 0 0 10px; font-size: 22px; }
+.tour__text { margin: 0; font-size: 16px; line-height: 1.6; min-height: 104px; }
+.tour__dots { display: flex; gap: 6px; margin: 16px 0 4px; }
+.tour__dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--border-soft); }
+.tour__dots span.is-on { background: var(--green); width: 22px; border-radius: 999px; }

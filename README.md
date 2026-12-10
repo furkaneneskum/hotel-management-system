@@ -8,6 +8,11 @@ Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel 
 
 ## Özellikler
 
+**Resepsiyon ve kolay kullanım**
+- Anasayfada "Bugün yapılacaklar": gelecek misafirler, çıkacak misafirler ve temizlenecek odalar tek ekranda, tek tıkla Giriş / Çıkış / Temizlendi
+- Yeni rezervasyon 3 adımda: tarih ve oda, misafir, ödeme
+- İlk girişte kısa kullanım rehberi (hesap menüsünden yeniden açılabilir)
+
 **Rezervasyon yönetimi**
 - Yeni rezervasyon, düzenleme, iptal, oda değiştirme, giriş (check-in) ve çıkış (check-out)
 - Rezervasyon durumları: Onaylandı, Beklemede, Giriş Yapıldı, Tamamlandı, İptal Edildi
@@ -36,10 +41,10 @@ Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel 
 
 **Kullanıcılar ve güvenlik**
 - Yönetici ve personel rolleri; personel finans, fiyat ve sistem ayarlarına erişemez
-- Şifreler salt eklenerek SHA-256 ile saklanır
+- Şifreler kullanıcıya özel salt eklenerek SHA-256 ile saklanır; her kullanıcı kendi şifresini "Şifremi değiştir" menüsünden değiştirebilir
 - Önemli işlemler, yapan kişinin adıyla işlem geçmişine kaydedilir
 - Veri yapısı değişikliklerinde önce yedek alan, hata olursa geri alan güvenli veri taşıma (migration)
-- Tüm kayıtları tek bir JSON dosyasına yedekleme
+- Tüm kayıtları tek bir JSON dosyasına yedekleme ve bu dosyadan geri yükleme (geri yüklemeden önce mevcut veriler otomatik yedeklenir)
 
 ## Ekran görüntüleri
 
@@ -64,7 +69,7 @@ Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel 
 | Masaüstü uygulaması | Electron, Node.js (IPC, preload / contextBridge, PDF çıktısı) |
 | Veri saklama | localStorage (JSON), sürüm bazlı veri taşıma |
 | Güvenlik | Web Crypto API (SHA-256) |
-| Yardımcı araçlar | Python (Pillow) – logo ve ikon işleme, npm |
+| Yardımcı araçlar | Node.js yerel sunucu (`scripts/serve.mjs`), npm |
 
 ## Kurulum ve çalıştırma
 
@@ -77,9 +82,9 @@ npm install
 npm start
 ```
 
-Windows'ta `Masaustu.bat` dosyasına çift tıklayarak da açabilirsiniz; ilk açılışta gerekli dosyalar otomatik kurulur.
+Windows'ta `Masaustu.bat` dosyasına çift tıklayarak da açabilirsiniz; ilk açılışta gerekli dosyalar otomatik kurulur. Tarayıcı modu: `baslat.bat` veya `npm run web`. Kalite kontrolü: `npm test`.
 
-**İlk giriş:** kullanıcı adı `admin`, şifre `atalife`. İlk girişten sonra şifreyi değiştirmeniz önerilir.
+**İlk giriş:** kullanıcı adı `admin`, şifre `atalife`. Varsayılan şifreyle giriş yapıldığında uygulama yeni şifre belirlemenizi ister.
 
 ## Proje yapısı
 
@@ -92,7 +97,9 @@ Windows'ta `Masaustu.bat` dosyasına çift tıklayarak da açabilirsiniz; ilk a�
 │   └── preload.js      # Arayüz ile ana süreç arasındaki güvenli köprü
 ├── assets/             # Logo, ikon ve oda görselleri
 ├── Masaustu.bat        # Masaüstü uygulamasını başlatır
-└── baslat.bat          # Tarayıcıda çalıştırmak için yerel sunucu (Python gerekir)
+├── baslat.bat          # Tarayıcıda açmak için yerel sunucu (Node.js)
+├── scripts/            # Sunucu, Electron kurulumu, otomatik testler
+└── dist/               # npm run dist sonrası taşınabilir .exe (oluşturulunca)
 ```
 
 ## Notlar

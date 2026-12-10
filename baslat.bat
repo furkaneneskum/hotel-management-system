@@ -4,12 +4,21 @@ cd /d "%~dp0"
 set PORT=8765
 echo.
 echo  ATA LIFE Guest House
-echo  Sunucu: http://127.0.0.1:%PORT%/
+echo  Sunucu: http://127.0.0.1:%PORT%/index.html
 echo  Giris: admin / atalife
 echo.
-start "" "http://127.0.0.1:%PORT%/index.html"
-py -m http.server %PORT%
+where node >nul 2>&1
 if errorlevel 1 (
-  echo Python bulunamadi. index.html dosyasina cift tiklayarak da acabilirsiniz.
+  start "" "%~dp0index.html"
+  echo Node.js bulunamadi; tarayici dosya modunda acildi.
+  echo Tam ozellikler icin Masaustu.bat kullanin.
+  pause
+  exit /b 0
+)
+start "" "http://127.0.0.1:%PORT%/index.html"
+set PORT=%PORT%
+node "%~dp0scripts\serve.mjs"
+if errorlevel 1 (
+  echo Sunucu acilamadi. Masaustu.bat ile deneyin.
   pause
 )

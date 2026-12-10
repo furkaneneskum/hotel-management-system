@@ -18,6 +18,7 @@ const KEYS = {
   roomPricesMigrated: 'atalife.roomPricesMigrated',
   salt: 'atalife.salt',
   remembered: 'atalife.rememberedUsers',
+  tourSeen: 'atalife.tourSeen',
 };
 
 const PAGE_KEY = 'atalife.page';
@@ -543,7 +544,6 @@ const els = {
   loginError: document.getElementById('login-error'),
   nav: document.getElementById('nav'),
   sessionRoleLabel: document.getElementById('session-role-label'),
-  sessionLabel: document.getElementById('session-label'),
   search: document.getElementById('search'),
   btnStay: document.getElementById('btn-new-stay'),
   btnStaff: document.getElementById('btn-new-staff'),
@@ -675,7 +675,8 @@ function formatLong(value) {
   return parseISO(value).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-const TODAY = isoFromDate(new Date());
+// Uygulama gün boyu açık kalabildiği için 'bugün' gece yarısı yenilenir (bkz. watchDayChange).
+let TODAY = isoFromDate(new Date());
 state.calYear = parseISO(TODAY).getFullYear();
 state.calMonth = parseISO(TODAY).getMonth();
 state.selectedDay = TODAY;
@@ -854,8 +855,28 @@ function sha256HexFromBytes(bytes) {
   }
 }
 
-async function hashPassword(password) {
-  const salt = ensureSalt();
+function newSalt() {
+  const bytes = new Uint8Array(16);
+  if (window.crypto && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(bytes);
+  else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); });
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Her kullanıcının kendi salt'ı vardır; eski kayıtlar ortak salt ile doğrulanır ve girişte yükseltilir.
+async function makeCredentials(password) {
+  const salt = newSalt();
+  return { salt, passwordHash: await hashPassword(password, salt) };
+}
+
+async function verifyPassword(user, password) {
+  if (!user || !isHashed(user.passwordHash)) return false;
+  const hash = await hashPassword(password, user.salt || ensureSalt());
+  return hash === user.passwordHash;
+}
+
+const DEFAULT_ADMIN_PASSWORD = 'atalife';
+
+async function hashPassword(password, salt = ensureSalt()) {
   const payload = `${salt}:${password}`;
   const data = new TextEncoder().encode(payload);
   if (window.isSecureContext && crypto.subtle && typeof crypto.subtle.digest === 'function') {
@@ -879,6 +900,9 @@ function normalizeUser(raw) {
     : 'personel';
   const active = raw.active !== false;
   const user = { id: raw.id, name, username, role, active };
+  if (typeof raw.salt === 'string' && raw.salt) user.salt = raw.salt;
+  const photo = safePhoto(raw.photo);
+  if (photo) user.photo = photo;
   if (isHashed(raw.passwordHash)) user.passwordHash = raw.passwordHash;
   else if (typeof raw.password === 'string' && raw.password.length >= 4) user._plainPassword = raw.password;
   else if (isHashed(raw.password)) user.passwordHash = raw.password;
@@ -890,14 +914,14 @@ async function ensureUsers() {
   migrateStorage();
   let stored = readJSON(KEYS.users, null);
   if (!Array.isArray(stored) || !stored.length) {
-    const hash = await hashPassword('atalife');
     const seed = [{
       id: 'usr-admin',
       name: 'Sistem Yöneticisi',
       username: 'admin',
-      passwordHash: hash,
+      ...(await makeCredentials(DEFAULT_ADMIN_PASSWORD)),
       role: 'yonetici',
       active: true,
+      mustChangePassword: true,
     }];
     writeJSON(KEYS.users, seed);
     return seed.map(u => ({ ...u }));
@@ -907,30 +931,33 @@ async function ensureUsers() {
     const u = normalizeUser(raw);
     if (!u) continue;
     if (u._plainPassword) {
-      u.passwordHash = await hashPassword(u._plainPassword);
+      Object.assign(u, await makeCredentials(u._plainPassword));
       delete u._plainPassword;
-    } else if (!u.passwordHash && raw.password) {
-      u.passwordHash = await hashPassword(raw.password);
     }
     if (!u.passwordHash) continue;
-    users.push({
+    const clean = {
       id: u.id,
       name: u.name,
       username: u.username,
       passwordHash: u.passwordHash,
       role: u.role,
       active: u.active,
-    });
+    };
+    // Profil fotoğrafı ve kullanıcıya özel salt korunmalı; yoksa her açılışta silinir.
+    if (u.salt) clean.salt = u.salt;
+    if (u.photo) clean.photo = u.photo;
+    if (raw.mustChangePassword === true) clean.mustChangePassword = true;
+    users.push(clean);
   }
   if (!users.length) {
-    const hash = await hashPassword('atalife');
     users.push({
       id: 'usr-admin',
       name: 'Sistem Yöneticisi',
       username: 'admin',
-      passwordHash: hash,
+      ...(await makeCredentials(DEFAULT_ADMIN_PASSWORD)),
       role: 'yonetici',
       active: true,
+      mustChangePassword: true,
     });
   }
   writeJSON(KEYS.users, users);
@@ -1452,6 +1479,8 @@ function renderAccountMenu() {
     </div>
     ${others.length ? `<div class="account-menu__list">${others.map(rememberedUserRow).join('')}</div>` : ''}
     <button type="button" class="account-menu__cta" role="menuitem" data-open-profile>Profil fotoğrafı</button>
+    <button type="button" class="account-menu__cta" role="menuitem" data-open-password>Şifremi değiştir</button>
+    <button type="button" class="account-menu__cta" role="menuitem" data-open-tour>Kullanım rehberi</button>
     <button type="button" class="account-menu__cta" role="menuitem" data-go-login-switch>Giriş ekranına git…</button>
   `;
 }
@@ -1741,7 +1770,9 @@ function roomCardStatusPicker(roomNo, status) {
 
 function roomPhoto(room) {
   if (room.photo) {
-    return `<div class="room-photo"><img src="${esc(room.photo)}" alt="Oda ${esc(room.no)} — temsili görsel" loading="lazy" decoding="async"></div>`;
+    const count = resolveGallery(room).length;
+    const chip = count > 1 ? `<span class="room-photo__count" aria-hidden="true">${count} fotoğraf</span>` : '';
+    return `<div class="room-photo"><img src="${esc(room.photo)}" alt="Oda ${esc(room.no)} — temsili görsel" loading="lazy" decoding="async">${chip}</div>`;
   }
   return `<div class="room-photo room-photo--placeholder" aria-hidden="true"><span>Fotoğraf bekleniyor</span></div>`;
 }
@@ -2049,10 +2080,108 @@ function openHouseNoteModal(noteId) {
   els.houseNoteForm.elements.text.focus();
 }
 
+// ---------- Resepsiyon: bugün yapılacak işler tek ekranda ----------
+function receptionTasks(data) {
+  const arrivals = data.stays
+    .filter(stay => isUpcoming(stay) && stay.checkIn <= TODAY && stay.checkOut > TODAY)
+    .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.guest.localeCompare(b.guest, 'tr'));
+  const departures = data.stays
+    .filter(stay => stay.status === 'inhouse' && stay.checkOut <= TODAY)
+    .sort((a, b) => a.checkOut.localeCompare(b.checkOut) || a.guest.localeCompare(b.guest, 'tr'));
+  const cleaning = data.rooms.filter(room => room.status === 'cleaning');
+  return { arrivals, departures, cleaning };
+}
+
+function receptionThumb(room) {
+  return room && room.photo
+    ? `<img class="rx-item__thumb" src="${esc(room.photo)}" alt="" loading="lazy">`
+    : '<span class="rx-item__thumb rx-item__thumb--empty" aria-hidden="true"></span>';
+}
+
+function receptionStayItem(stay, room, kind) {
+  const remaining = remainingAmount(stay);
+  const late = kind === 'in' ? stay.checkIn < TODAY : stay.checkOut < TODAY;
+  const lateTag = late
+    ? `<span class="rx-tag rx-tag--warn">${kind === 'in' ? `${formatDay(stay.checkIn)} gelmesi gerekiyordu` : `${formatDay(stay.checkOut)} çıkması gerekiyordu`}</span>`
+    : '';
+  const payTag = remaining > 0
+    ? `<span class="rx-tag rx-tag--due">Kalan ödeme: ${money(remaining)}</span>`
+    : '<span class="rx-tag rx-tag--ok">Ödeme tamam</span>';
+  const facts = [
+    `Oda ${esc(stay.room)}`,
+    `${stayNights(stay)} gece`,
+    stay.pax ? `${esc(stay.pax)} kişi` : '',
+    stay.phone ? esc(stay.phone) : '',
+  ].filter(Boolean).join(' · ');
+  const action = kind === 'in'
+    ? `<button type="button" class="btn-primary rx-item__action" data-check-in="${esc(stay.id)}">Giriş yap</button>`
+    : `<button type="button" class="btn-primary rx-item__action" data-check-out="${esc(stay.id)}">Çıkış yap</button>`;
+  return `<li class="rx-item">
+    ${receptionThumb(room)}
+    <div class="rx-item__body">
+      <button type="button" class="rx-item__name" data-stay-open="${esc(stay.id)}">${esc(stay.guest)}</button>
+      <p class="rx-item__facts">${facts}</p>
+      <p class="rx-item__tags">${lateTag}${payTag}</p>
+    </div>
+    ${action}
+  </li>`;
+}
+
+function receptionRoomItem(room) {
+  const urgent = room.openNotes ? `<span class="rx-tag rx-tag--warn">${room.openNotes} açık not</span>` : '';
+  const next = room.incoming ? `<span class="rx-tag rx-tag--due">Bugün misafir gelecek</span>` : '';
+  return `<li class="rx-item">
+    ${receptionThumb(room)}
+    <div class="rx-item__body">
+      <button type="button" class="rx-item__name" data-room-open="${esc(room.no)}">Oda ${esc(room.no)}</button>
+      <p class="rx-item__facts">${esc(room.type || '')}${room.max ? ` · ${room.max} kişilik` : ''}</p>
+      <p class="rx-item__tags">${next}${urgent}</p>
+    </div>
+    <button type="button" class="btn-primary rx-item__action" data-mark-clean="${esc(room.no)}">Temizlendi</button>
+  </li>`;
+}
+
+function receptionColumn(title, hint, items, empty) {
+  return `<section class="rx-col">
+    <header class="rx-col__head">
+      <h3>${esc(title)} <span class="rx-count">${items.length}</span></h3>
+      <p>${esc(hint)}</p>
+    </header>
+    ${items.length ? `<ul class="rx-list">${items.join('')}</ul>` : `<p class="rx-empty">${esc(empty)}</p>`}
+  </section>`;
+}
+
+function renderReception(data) {
+  const host = document.getElementById('reception');
+  if (!host) return;
+  const query = pageQuery('dashboard');
+  const roomByNo = new Map(data.rooms.map(room => [room.no, room]));
+  const tasks = receptionTasks(data);
+  const matchStay = stay => matches(query, [stay.guest, stay.room, stay.phone, stay.code]);
+  const matchRoom = room => matches(query, [room.no, room.name, room.type]);
+  const arrivals = tasks.arrivals.filter(matchStay).map(stay => receptionStayItem(stay, roomByNo.get(stay.room), 'in'));
+  const departures = tasks.departures.filter(matchStay).map(stay => receptionStayItem(stay, roomByNo.get(stay.room), 'out'));
+  const cleaning = tasks.cleaning.filter(matchRoom).map(receptionRoomItem);
+  const total = arrivals.length + departures.length + cleaning.length;
+  host.innerHTML = `
+    <header class="rx-head">
+      <div>
+        <h2>Bugün yapılacaklar</h2>
+        <p>${total ? `${total} iş bekliyor. Bitirdiğiniz işin düğmesine basın, liste kendiliğinden güncellenir.` : 'Bugün için bekleyen iş yok.'}</p>
+      </div>
+    </header>
+    <div class="rx-grid">
+      ${receptionColumn('Gelecek misafirler', 'Misafir gelince "Giriş yap"a basın.', arrivals, 'Bugün gelecek misafir yok.')}
+      ${receptionColumn('Çıkacak misafirler', 'Ödemeyi kontrol edip "Çıkış yap"a basın.', departures, 'Bugün çıkacak misafir yok.')}
+      ${receptionColumn('Temizlenecek odalar', 'Oda hazır olunca "Temizlendi"ye basın.', cleaning, 'Temizlik bekleyen oda yok.')}
+    </div>`;
+}
+
 function renderDashboard(data) {
   if (!userCan(state.user, 'dashboard')) return;
   const query = pageQuery('dashboard');
   paintPageHead();
+  renderReception(data);
   renderHouseNotes();
   if (els.dashQuick) els.dashQuick.innerHTML = '';
   if (els.metrics) {
@@ -3380,13 +3509,79 @@ async function exportReportPdf() {
   window.print();
 }
 
-async function exportBackup() {
+async function exportBackup(fileName = `ata-life-yedek-${TODAY}.json`) {
   const payload = JSON.stringify({ app: 'ATA LİFE GUEST HOUSE', exportedAt: nowISO(), data: snapshotStorage() }, null, 1);
-  const result = await saveTextFile(`ata-life-yedek-${TODAY}.json`, payload, 'application/json');
+  const result = await saveTextFile(fileName, payload, 'application/json');
   if (result && result.ok) {
-    appendAudit('Veri yedeği alındı', `ata-life-yedek-${TODAY}.json`);
+    appendAudit('Veri yedeği alındı', fileName);
     toast('Yedek dosyası kaydedildi.');
   }
+  return result;
+}
+
+// Yedekten geri yükleme: dosyayı doğrular, özet gösterir, önce mevcut verinin yedeğini alır.
+function parseBackupFile(text) {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (err) { return { error: 'Dosya okunamadı. Doğru yedek dosyasını seçtiğinizden emin olun.' }; }
+  const data = parsed && typeof parsed === 'object' ? parsed.data : null;
+  if (!data || typeof data !== 'object') return { error: 'Bu dosya bir ATA LİFE yedeği değil.' };
+  const allowed = new Set(Object.values(KEYS));
+  const clean = {};
+  Object.keys(data).forEach(key => {
+    if (allowed.has(key) && typeof data[key] === 'string') clean[key] = data[key];
+  });
+  let users = [];
+  try { users = JSON.parse(clean[KEYS.users] || '[]'); } catch (err) { users = []; }
+  if (!Array.isArray(users) || !users.some(user => user && typeof user.username === 'string')) {
+    return { error: 'Yedekte kullanıcı kaydı yok; geri yükleme yapılamaz.' };
+  }
+  let stays = [];
+  try { stays = JSON.parse(clean[KEYS.stays] || '[]'); } catch (err) { stays = []; }
+  return {
+    data: clean,
+    exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : '',
+    userCount: users.length,
+    stayCount: Array.isArray(stays) ? stays.length : 0,
+  };
+}
+
+function openRestoreModal(backup) {
+  const modal = document.getElementById('modal-restore');
+  if (!modal) return;
+  state.pendingRestore = backup;
+  document.getElementById('restore-summary').innerHTML = `
+    <li>Yedek tarihi: <strong>${backup.exportedAt ? esc(formatDateTime(backup.exportedAt)) : 'bilinmiyor'}</strong></li>
+    <li>Rezervasyon sayısı: <strong>${backup.stayCount}</strong></li>
+    <li>Kullanıcı sayısı: <strong>${backup.userCount}</strong></li>`;
+  openModal(modal);
+}
+
+async function confirmRestore() {
+  const backup = state.pendingRestore;
+  if (!backup) return;
+  const button = document.getElementById('restore-confirm');
+  button.disabled = true;
+  const safety = await exportBackup(`ata-life-geri-yukleme-oncesi-${TODAY}.json`);
+  if (!safety || !safety.ok) {
+    button.disabled = false;
+    toast('Mevcut verilerin yedeği alınmadan geri yükleme yapılmadı.');
+    return;
+  }
+  const session = readRaw(KEYS.session);
+  const before = snapshotStorage();
+  try {
+    restoreStorage(backup.data);
+    if (session) writeRaw(KEYS.session, session);
+    else removeRaw(KEYS.session);
+    appendAudit('Yedek geri yüklendi', backup.exportedAt ? formatDateTime(backup.exportedAt) : 'tarih bilinmiyor');
+  } catch (err) {
+    restoreStorage(before);
+    button.disabled = false;
+    toast('Geri yükleme başarısız oldu; veriler değiştirilmedi.');
+    return;
+  }
+  state.pendingRestore = null;
+  window.location.reload();
 }
 
 function renderStaff() {
@@ -3427,15 +3622,32 @@ function renderGalleryHtml(room) {
       <img src="${esc(item.src)}" alt="" loading="lazy" onerror="this.parentElement.remove()">
     </button>
   `).join('');
+  const arrows = items.length > 1 ? `
+      <button type="button" class="room-gallery__nav room-gallery__nav--prev" data-gallery-step="-1" aria-label="Önceki fotoğraf">‹</button>
+      <button type="button" class="room-gallery__nav room-gallery__nav--next" data-gallery-step="1" aria-label="Sonraki fotoğraf">›</button>` : '';
   return `
     <section class="room-gallery" aria-label="Oda fotoğrafları">
-      <p class="room-meta">Temsili yapay zekâ görselleri — gerçek oda fotoğrafı olmayabilir.</p>
-      <button type="button" class="room-gallery__main" data-gallery-zoom="${esc(current.src)}" aria-label="Büyük görüntüle">
-        <img src="${esc(current.src)}" alt="${esc(current.label)}" id="gallery-main-img" onerror="this.src='${esc(items[0].src)}';this.alt='Görsel yüklenemedi'">
-      </button>
-      <p class="room-meta" id="gallery-caption">${esc(current.label)}</p>
+      <div class="room-gallery__stage">
+        <button type="button" class="room-gallery__main" data-gallery-zoom="${esc(current.src)}" aria-label="Büyük görüntüle">
+          <img src="${esc(current.src)}" alt="${esc(current.label)}" id="gallery-main-img" onerror="this.src='${esc(items[0].src)}';this.alt='Görsel yüklenemedi'">
+          <span class="room-gallery__caption" id="gallery-caption">${esc(current.label)}<em>${idx + 1} / ${items.length}</em></span>
+        </button>
+        ${arrows}
+      </div>
       <div class="room-gallery__thumbs">${thumbs}</div>
+      <p class="room-meta room-gallery__note">Temsili görseller — gerçek oda fotoğrafı olmayabilir.</p>
     </section>`;
+}
+
+function stepGallery(delta) {
+  const room = snapshot().rooms.find(r => r.no === state.roomModalNo);
+  const items = room ? resolveGallery(room) : [];
+  if (items.length < 2) return;
+  state.galleryIndex = (state.galleryIndex + delta + items.length) % items.length;
+  renderRoomModal(state.roomModalNo);
+  const box = document.getElementById('gallery-lightbox');
+  const img = document.getElementById('gallery-lightbox-img');
+  if (box && img && box.classList.contains('is-open')) img.src = items[state.galleryIndex].src;
 }
 
 function renderRoomModal(roomNo) {
@@ -3770,8 +3982,49 @@ function openStayModal() {
   setError(els.stayError, '');
   refreshStayRooms();
   updateStayQuote();
+  showStayStep(1);
   openModal(els.modalStay);
-  stayForm.elements.guest.focus();
+  stayForm.elements.checkIn.focus();
+}
+
+// Yeni rezervasyon 3 adımda: tarih ve oda, misafir, ödeme ve kayıt.
+const STAY_STEP_COUNT = 3;
+
+function showStayStep(step) {
+  state.stayStep = step;
+  stayForm.querySelectorAll('.wiz-step').forEach(node => {
+    node.hidden = Number(node.dataset.step) !== step;
+  });
+  document.querySelectorAll('#stay-steps [data-step-dot]').forEach(dot => {
+    const n = Number(dot.dataset.stepDot);
+    dot.classList.toggle('is-on', n === step);
+    dot.classList.toggle('is-done', n < step);
+  });
+  const back = document.getElementById('stay-back');
+  const next = document.getElementById('stay-next');
+  if (back) back.hidden = step === 1;
+  if (next) next.textContent = step === STAY_STEP_COUNT ? 'Kaydet' : 'İleri ›';
+  setError(els.stayError, '');
+}
+
+function validateStayStep(step) {
+  const f = stayForm.elements;
+  if (step === 1) {
+    if (!isISO(f.checkIn.value) || !isISO(f.checkOut.value)) return 'Giriş ve çıkış tarihini seçin.';
+    if (f.checkIn.value >= f.checkOut.value) return 'Çıkış tarihi, giriş tarihinden sonra olmalı.';
+    const catalog = findRoom(f.room.value);
+    if (!f.room.value || f.room.disabled || !catalog) return 'Bu tarihlerde boş oda yok. Başka tarih deneyin.';
+    const pax = Number(f.pax.value);
+    if (!Number.isInteger(pax) || pax < 1 || pax > catalog.max) return `Bu oda en fazla ${catalog.max} kişi alır.`;
+    if (!stayFormQuote().priceNight) return 'Bu odanın gecelik fiyatı girilmemiş. Yöneticiye haber verin.';
+  }
+  if (step === 2 && f.guest.value.trim().length < 2) return 'Misafirin adını ve soyadını yazın.';
+  return '';
+}
+
+function focusStayStep(step) {
+  const first = stayForm.querySelector(`.wiz-step[data-step="${step}"] .field`);
+  if (first) setTimeout(() => first.focus(), 30);
 }
 
 function setStaffModalMode(mode) {
@@ -3823,6 +4076,98 @@ function openProfileModal() {
   paintPhotoPreview(document.getElementById('profile-photo-preview'), state.user.name, state.profilePhoto);
   closeAccountMenu();
   openModal(els.modalProfile);
+}
+
+// ---------- İlk açılış rehberi ----------
+function tourSteps(user) {
+  const steps = [
+    { title: 'Hoş geldiniz', text: 'Bu kısa rehber uygulamayı 1 dakikada tanıtır. İstediğiniz zaman "Rehberi geç" diyebilir, sonra hesap menüsündeki "Kullanım rehberi"nden yeniden açabilirsiniz.' },
+    { title: 'Bugün yapılacaklar', text: 'Anasayfanın en üstünde günün işleri üç sütunda durur: gelecek misafirler, çıkacak misafirler ve temizlenecek odalar. Bir işi bitirince yanındaki düğmeye basmanız yeterli.' },
+    { title: 'Misafir girişi ve çıkışı', text: 'Misafir gelince "Giriş yap"a basın; oda kendiliğinden Dolu olur. Çıkışta önce sarı "Kalan ödeme" etiketine bakın, sonra "Çıkış yap"a basın; oda Temizlikte olur.' },
+    { title: 'Oda temizliği', text: 'Temizlik bitince "Temizlendi"ye basın, oda yeniden Müsait olur. Odalar sayfasında her odanın durumunu ve fotoğraflarını görebilirsiniz.' },
+    { title: 'Yeni rezervasyon', text: 'Sağ üstteki "+ Yeni Rezervasyon" düğmesine basın. Form sizi 3 adımda yönlendirir: önce tarih ve oda, sonra misafir bilgisi, en son ödeme. Fiyat kendiliğinden hesaplanır.' },
+    { title: 'Bir rezervasyonu bulmak', text: 'Rezervasyonlar sayfasındaki arama kutusuna misafir adı, telefon veya oda numarası yazın. Takvim sayfası hangi odanın hangi gün dolu olduğunu renkli bloklarla gösterir.' },
+  ];
+  if (userRole(user) === 'yonetici') {
+    steps.push({ title: 'Yönetici işleri', text: 'Fiyatlandırma, Finans, Raporlar ve Personel sayfaları yalnızca yöneticilere açıktır. Sistem sayfasından haftada bir yedek alıp USB belleğe kopyalamayı unutmayın.' });
+  }
+  steps.push({ title: 'Hazırsınız', text: 'Takıldığınız bir yer olursa hesap menüsünden (sağ üstte adınız) "Kullanım rehberi"ni yeniden açabilirsiniz. Kolay gelsin!' });
+  return steps;
+}
+
+function tourSeenMap() {
+  const map = readJSON(KEYS.tourSeen, {});
+  return map && typeof map === 'object' ? map : {};
+}
+
+function markTourSeen(user) {
+  if (!user) return;
+  writeJSON(KEYS.tourSeen, { ...tourSeenMap(), [user.id]: nowISO() });
+}
+
+function paintTour() {
+  const steps = tourSteps(state.user);
+  const i = Math.min(Math.max(state.tourIndex || 0, 0), steps.length - 1);
+  const step = steps[i];
+  document.getElementById('tour-count').textContent = `${i + 1} / ${steps.length}`;
+  document.getElementById('tour-title').textContent = step.title;
+  document.getElementById('tour-text').textContent = step.text;
+  document.getElementById('tour-dots').innerHTML = steps.map((_, n) => `<span class="${n === i ? 'is-on' : ''}"></span>`).join('');
+  document.getElementById('tour-back').hidden = i === 0;
+  document.getElementById('tour-skip').hidden = i === steps.length - 1;
+  document.getElementById('tour-next').textContent = i === steps.length - 1 ? 'Başla' : 'İleri ›';
+}
+
+function openTour() {
+  const modal = document.getElementById('modal-tour');
+  if (!modal || !state.user) return;
+  state.tourIndex = 0;
+  paintTour();
+  openModal(modal);
+  markTourSeen(state.user);
+}
+
+function maybeOpenTour(user) {
+  if (!user || user.mustChangePassword) return;
+  if (tourSeenMap()[user.id]) return;
+  openTour();
+}
+
+function openPasswordModal({ forced } = {}) {
+  const modal = document.getElementById('modal-password');
+  if (!state.user || !modal) return;
+  const form = document.getElementById('password-form');
+  form.reset();
+  setError(document.getElementById('password-error'), '');
+  const lede = document.getElementById('password-lede');
+  lede.textContent = forced
+    ? 'Hesabınız varsayılan şifreyi kullanıyor. Güvenliğiniz için lütfen şimdi yeni bir şifre belirleyin.'
+    : 'Mevcut şifrenizi ve yeni şifrenizi yazın.';
+  modal.dataset.forced = forced ? '1' : '';
+  openModal(modal);
+  setTimeout(() => form.elements.current.focus(), 50);
+}
+
+async function saveOwnPassword(form) {
+  const errorNode = document.getElementById('password-error');
+  const current = form.elements.current.value;
+  const next = form.elements.next.value;
+  const repeat = form.elements.repeat.value;
+  const users = readUsersList();
+  const existing = findUserById(users, state.user && state.user.id);
+  if (!existing) return setError(errorNode, 'Hesap bulunamadı.');
+  if (!(await verifyPassword(existing, current))) return setError(errorNode, 'Mevcut şifre hatalı.');
+  if (next.length < 6) return setError(errorNode, 'Yeni şifre en az 6 karakter olsun.');
+  if (next === DEFAULT_ADMIN_PASSWORD || next === current) return setError(errorNode, 'Farklı bir şifre seçin.');
+  if (next !== repeat) return setError(errorNode, 'Yeni şifreler birbiriyle aynı değil.');
+  const updated = { ...existing, ...(await makeCredentials(next)) };
+  delete updated.mustChangePassword;
+  saveUsers(users.map(user => (user.id === updated.id ? updated : user)));
+  state.user = updated;
+  appendAudit('Şifre değiştirildi', updated.username);
+  closeModal(document.getElementById('modal-password'));
+  toast('Şifreniz değiştirildi.');
+  maybeOpenTour(updated);
 }
 
 function saveOwnProfilePhoto() {
@@ -4087,25 +4432,23 @@ function bindEvents() {
       && item.active !== false
     )) : null;
     if (!user) return setError(els.loginError, 'Kullanıcı adı veya şifre hatalı.');
-    let ok = false;
-    if (isHashed(user.passwordHash)) {
-      const hash = await hashPassword(password);
-      ok = hash === user.passwordHash;
-    }
-    if (!ok && typeof user.password === 'string') {
-      ok = user.password === password;
-      if (ok) {
-        user.passwordHash = await hashPassword(password);
-        delete user.password;
-        const list = users.map(u => (u.id === user.id ? user : u));
-        saveUsers(list);
-      }
-    }
+    const ok = await verifyPassword(user, password);
     if (!ok) return setError(els.loginError, 'Kullanıcı adı veya şifre hatalı.');
+    if (!user.salt) {
+      // Eski ortak salt ile kaydedilmiş şifreyi kullanıcıya özel salt'a taşı.
+      Object.assign(user, await makeCredentials(password));
+      saveUsers(users.map(u => (u.id === user.id ? user : u)));
+    }
+    if (password === DEFAULT_ADMIN_PASSWORD && !user.mustChangePassword) {
+      user.mustChangePassword = true;
+      saveUsers(users.map(u => (u.id === user.id ? user : u)));
+    }
     setError(els.loginError, '');
     loginForm.reset();
     enter(user, true);
     appendAudit('Giriş', user.username);
+    if (user.mustChangePassword) openPasswordModal({ forced: true });
+    else maybeOpenTour(user);
   });
 
   document.getElementById('logout').addEventListener('click', logout);
@@ -4238,6 +4581,38 @@ function bindEvents() {
       refreshStaffPhotoPreview();
     });
   }
+  const restoreInput = document.getElementById('settings-restore-file');
+  if (restoreInput) {
+    restoreInput.addEventListener('change', async () => {
+      const file = restoreInput.files && restoreInput.files[0];
+      restoreInput.value = '';
+      if (!file) return;
+      const backup = parseBackupFile(await file.text());
+      if (backup.error) return toast(backup.error);
+      openRestoreModal(backup);
+    });
+  }
+  const tourModal = document.getElementById('modal-tour');
+  if (tourModal) {
+    document.getElementById('tour-next').addEventListener('click', () => {
+      const last = tourSteps(state.user).length - 1;
+      if ((state.tourIndex || 0) >= last) return closeModal(tourModal);
+      state.tourIndex = (state.tourIndex || 0) + 1;
+      paintTour();
+    });
+    document.getElementById('tour-back').addEventListener('click', () => {
+      state.tourIndex = Math.max(0, (state.tourIndex || 0) - 1);
+      paintTour();
+    });
+    document.getElementById('tour-skip').addEventListener('click', () => closeModal(tourModal));
+  }
+  const passwordForm = document.getElementById('password-form');
+  if (passwordForm) {
+    passwordForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      await saveOwnPassword(passwordForm);
+    });
+  }
   const profileForm = document.getElementById('profile-form');
   const profilePhotoFile = document.getElementById('profile-photo-file');
   const profilePhotoClear = document.getElementById('profile-photo-clear');
@@ -4293,6 +4668,18 @@ function bindEvents() {
     const goLoginSwitch = event.target.closest('[data-go-login-switch]');
     if (goLoginSwitch) {
       switchToLoginAs('');
+      return;
+    }
+    const openTourBtn = event.target.closest('[data-open-tour]');
+    if (openTourBtn) {
+      closeAccountMenu();
+      openTour();
+      return;
+    }
+    const openPassword = event.target.closest('[data-open-password]');
+    if (openPassword) {
+      closeAccountMenu();
+      openPasswordModal({ forced: false });
       return;
     }
     const openProfile = event.target.closest('[data-open-profile]');
@@ -4359,6 +4746,10 @@ function bindEvents() {
     }
     if (event.target.closest('#settings-backup')) {
       exportBackup();
+      return;
+    }
+    if (event.target.closest('#restore-confirm')) {
+      confirmRestore();
       return;
     }
     if (event.target.closest('#settings-renumber')) {
@@ -4466,6 +4857,11 @@ function bindEvents() {
       openRoomModal(openRoom.dataset.roomOpen);
       return;
     }
+    const markClean = event.target.closest('[data-mark-clean]');
+    if (markClean) {
+      applyRoomStatusFromUi(markClean.dataset.markClean, 'available');
+      return;
+    }
     const stayOpen = event.target.closest('[data-stay-open]');
     if (stayOpen && !event.target.closest('.modal')) {
       openStayDetail(stayOpen.dataset.stayOpen);
@@ -4507,6 +4903,11 @@ function bindEvents() {
     const statusBtn = event.target.closest('[data-room-status]');
     if (statusBtn && state.roomModalNo && !statusBtn.closest('.room-status-picker')) {
       applyRoomStatusFromUi(state.roomModalNo, statusBtn.dataset.roomStatus, { toast: false });
+      return;
+    }
+    const galleryStep = event.target.closest('[data-gallery-step]');
+    if (galleryStep && state.roomModalNo) {
+      stepGallery(Number(galleryStep.dataset.galleryStep) || 0);
       return;
     }
     const galleryThumb = event.target.closest('[data-gallery-index]');
@@ -4666,8 +5067,23 @@ function bindEvents() {
   stayForm.addEventListener('input', () => updateStayQuote());
   stayForm.addEventListener('change', () => updateStayQuote());
 
+  const stayBack = document.getElementById('stay-back');
+  if (stayBack) {
+    stayBack.addEventListener('click', () => {
+      showStayStep(Math.max(1, (state.stayStep || 1) - 1));
+      focusStayStep(state.stayStep);
+    });
+  }
   stayForm.addEventListener('submit', event => {
     event.preventDefault();
+    const step = state.stayStep || STAY_STEP_COUNT;
+    if (step < STAY_STEP_COUNT) {
+      const problem = validateStayStep(step);
+      if (problem) return setError(els.stayError, problem);
+      showStayStep(step + 1);
+      focusStayStep(step + 1);
+      return;
+    }
     const guest = stayForm.elements.guest.value.trim().replace(/\s+/g, ' ');
     const phone = stayForm.elements.phone.value.trim();
     const checkIn = stayForm.elements.checkIn.value;
@@ -4775,7 +5191,10 @@ function bindEvents() {
         role,
         active,
       }, state.staffPhoto);
-      if (password.length >= 4) updated.passwordHash = await hashPassword(password);
+      if (password.length >= 4) {
+        Object.assign(updated, await makeCredentials(password));
+        if (password !== DEFAULT_ADMIN_PASSWORD) delete updated.mustChangePassword;
+      }
       const next = users.map(user => (user.id === editId ? updated : user));
       saveUsers(next);
       submit.disabled = false;
@@ -4795,12 +5214,12 @@ function bindEvents() {
       toast(`${name} güncellendi.`);
       return;
     }
-    const passwordHash = await hashPassword(password);
+    const credentials = await makeCredentials(password);
     users.push(applyUserPhoto({
       id: `usr-${Date.now()}`,
       name,
       username,
-      passwordHash,
+      ...credentials,
       role,
       active,
     }, state.staffPhoto));
@@ -4816,6 +5235,8 @@ function bindEvents() {
     els.modalStay, els.modalStaff, els.modalRoom, els.modalRoomNote, els.modalAudit, els.modalProfile,
     els.modalHouseNote, document.getElementById('modal-room-edit'), document.getElementById('modal-stay-detail'),
     document.getElementById('modal-payment'), document.getElementById('modal-stay-edit'),
+    document.getElementById('modal-password'), document.getElementById('modal-restore'),
+    document.getElementById('modal-tour'),
   ].forEach(modal => {
     if (modal) bindModal(modal);
   });
@@ -4839,6 +5260,12 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', event => {
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && state.roomModalNo
+      && els.modalRoom.classList.contains('is-open')
+      && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) {
+      stepGallery(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (state.accountMenuOpen) {
       closeAccountMenu();
@@ -4858,10 +5285,35 @@ function bindEvents() {
   });
 }
 
+function watchDayChange() {
+  const check = () => {
+    const now = isoFromDate(new Date());
+    if (now === TODAY) return;
+    const previous = TODAY;
+    TODAY = now;
+    if (state.selectedDay === previous) {
+      state.selectedDay = now;
+      state.calYear = parseISO(now).getFullYear();
+      state.calMonth = parseISO(now).getMonth();
+    }
+    if (state.user) {
+      renderOperational();
+      renderStaff();
+      applyChrome();
+    }
+  };
+  setInterval(check, 60 * 1000);
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check();
+  });
+}
+
 async function init() {
   migrateStorage();
   await ensureUsers();
   bindEvents();
+  watchDayChange();
   renderLogin();
   const user = currentUser();
   if (user) enter(user, false);
