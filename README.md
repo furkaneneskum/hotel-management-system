@@ -1,8 +1,12 @@
-# ATA LİFE Guest House – Otel Yönetim Sistemi
+# ATA LIFE Guest House – Hotel Management System
+
+*(Türkçe: Otel Yönetim Sistemi)*
 
 Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel yönetim sistemi (PMS). Rezervasyon, oda durumu, takvim, fiyatlandırma, ödeme takibi ve raporlama tek bir uygulamada toplanır.
 
-![Anasayfa](docs/screenshots/anasayfa.png)
+![Anasayfa – siyah tema](docs/screenshots/anasayfa.png)
+
+*Anasayfa (siyah tema): "Bugün yapılacaklar" bölümünde gelecek misafirler, çıkacak misafirler ve temizlenecek odalar tek bakışta görünür.*
 
 > Ekran görüntülerindeki misafir adları, telefonlar ve tutarlar tamamen hayalidir.
 
@@ -49,17 +53,28 @@ Butik bir otel için geliştirilmiş, Windows masaüstünde çalışan bir otel 
 
 ## Ekran görüntüleri
 
+Tüm ekran görüntüleri uygulamanın varsayılan **siyah temasıyla** alınmıştır.
+
 | Odalar | Rezervasyonlar |
 |---|---|
 | ![Odalar](docs/screenshots/odalar.png) | ![Rezervasyonlar](docs/screenshots/rezervasyonlar.png) |
+| Odalar kapasiteye göre gruplanır; her kartta fotoğraf, durum (Müsait / Dolu / Temizlikte) ve gecelik fiyat yer alır. | Arama, durum / oda / tarih filtreleri ve özet kartlarıyla tüm rezervasyonlar; ödenen ve kalan tutar her satırda görünür. |
 
 | Takvim | Raporlar |
 |---|---|
 | ![Takvim](docs/screenshots/takvim.png) | ![Raporlar](docs/screenshots/raporlar.png) |
+| Oda bazlı yatay çizelge: rezervasyonlar duruma göre renklenen bloklar hâlinde gösterilir. | Tarih aralığına göre genel otel ve finansal raporlar; PDF ve Excel (CSV) olarak dışa aktarılabilir. |
 
-**Yeni rezervasyon ve otomatik fiyat hesabı**
+| Yeni rezervasyon | Oda galerisi |
+|---|---|
+| ![Yeni rezervasyon](docs/screenshots/yeni-rezervasyon.png) | ![Oda galerisi](docs/screenshots/oda-galerisi.png) |
+| 3 adımlı rezervasyon: tarih ve oda seçilince gece sayısı, toplam ve kalan tutar otomatik hesaplanır. | Her odanın fotoğrafları büyük görünümde ve küçük resimlerle gezilebilir. |
 
-![Yeni rezervasyon](docs/screenshots/yeni-rezervasyon.png)
+**Renk teması seçimi**
+
+![Renk teması](docs/screenshots/renk-temasi.png)
+
+Hesap menüsünden Siyah (varsayılan), Zeytin, Lacivert veya Bordo tema seçilebilir.
 
 ## Kullanılan teknolojiler
 
@@ -112,4 +127,4 @@ Windows'ta `Masaustu.bat` dosyasına çift tıklayarak da açabilirsiniz; ilk a�
 
 ## English summary
 
-A desktop property management system (PMS) for a boutique guest house, built with **JavaScript, HTML5, CSS3 and Electron**. Features include reservations with overlap and capacity validation, per-room pricing with price snapshots, a rule-based price suggestion engine, a room timeline calendar, payment tracking, date-filtered reports with PDF/CSV export, role-based access (admin/staff), salted SHA-256 password hashing, an audit log and safe data migrations with automatic rollback.
+**ATA LIFE Guest House – Hotel Management System** is a desktop property management system (PMS) for a boutique guest house, built with **JavaScript, HTML5, CSS3 and Electron**. Features include reservations with overlap and capacity validation, per-room pricing with price snapshots, a rule-based price suggestion engine, a room timeline calendar, payment tracking, date-filtered reports with PDF/CSV export, role-based access (admin/staff), salted SHA-256 password hashing, an audit log and safe data migrations with automatic rollback. The interface (Turkish) uses a clean black theme by default, with optional Olive, Navy and Burgundy color themes.

@@ -2,7 +2,7 @@
   "name": "atalife-guest-house",
   "productName": "ATA LIFE Guest House",
   "version": "1.0.0",
-  "description": "ATA LIFE Guest House yerel otel yönetim uygulaması",
+  "description": "ATA LIFE Guest House – Hotel Management System (desktop PMS built with JavaScript and Electron)",
   "main": "electron/main.js",
   "author": "ATA LIFE Guest House",
   "private": true,

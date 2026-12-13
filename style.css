@@ -889,7 +889,7 @@ html.sidebar-open .sidebar-backdrop {
 
 .page-head__copy p { margin-top: 6px; color: var(--muted); max-width: 42ch; }
 
-.page-head__date { font-weight: 600; color: var(--ink); }
+.page-head__date { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 
 .page-head__actions {
   display: flex;
